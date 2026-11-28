@@ -27,3 +27,8 @@ returns setof text language sql security definer set search_path = public as $$
   select time from bookings where trainer = p_trainer and date = p_date and status <> '거절';
 $$;
 grant execute on function taken_slots(text, date) to anon;
+
+-- 표 사용 권한 (새 Supabase 프로젝트는 자동으로 안 줘서 직접 줌. 실제 허용 범위는 위 정책이 정함)
+grant usage on schema public to anon, authenticated;
+grant insert on table bookings to anon;
+grant select, update on table bookings to authenticated;
