@@ -52,19 +52,19 @@
 <!-- 회원 예약 화면 -->
 <section id="member">
   <h1>PT 예약하기</h1>
-  <p class="lead">NS GYM · 부산 남산동 24시간 헬스장 · 트레이너와 시간을 골라 신청하면 확인 후 연락드려요.</p>
-  <p class="note">※ 트레이너 이름·시간은 과제 시연용 예시예요. 실제 정보는 매장에 문의해 주세요.</p>
+  <p class="lead">NS GYM · 부산 남산동 24시간 헬스장 · 관장님이 직접 지도하는 1:1 PT, 날짜와 시간을 골라 신청하면 확인 후 연락드려요.</p>
+  <p class="note">※ PT 시간은 과제 시연용 예시예요. 실제 가능 시간은 매장에 문의해 주세요.</p>
 
-  <h2>1. 트레이너 선택</h2>
-  <div class="chips" id="trainers"></div>
+  <div id="trainerStep"><h2>트레이너 선택</h2>
+  <div class="chips" id="trainers"></div></div>
 
-  <h2>2. 날짜 선택</h2>
+  <h2>날짜 선택</h2>
   <div class="chips" id="dates"></div>
 
-  <h2>3. 시간 선택</h2>
-  <div class="chips" id="times"><span class="note">트레이너와 날짜를 먼저 골라 주세요.</span></div>
+  <h2>시간 선택</h2>
+  <div class="chips" id="times"><span class="note">날짜를 먼저 골라 주세요.</span></div>
 
-  <h2>4. 신청자 정보</h2>
+  <h2>신청자 정보</h2>
   <label>이름<input id="name" maxlength="20" placeholder="홍길동"></label>
   <label>연락처<input id="phone" maxlength="13" placeholder="010-0000-0000" inputmode="tel"></label>
   <label>상담 유형
@@ -131,11 +131,10 @@ const SUPABASE_ANON_KEY = 'sb_publishable_i72QfJDKjlHdV6qD9ewP8w_qLdIVmLN'; // �
 const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 // ===== 설정 (트레이너·시간은 자료에 없어 예시값. 관장님 확인 후 바꾸기) =====
-// ※ 아래 트레이너·시간은 관장님 확인 전 임의로 넣은 예시값 (과제 시연용)
+// 트레이너: 관장님 1인 (인스타 "1:1 PT 관장님 직접지도" 근거). 트레이너가 늘면 여기에 추가
+// ※ PT 가능 시간(TIMES)은 관장님 확인 전 예시값
 const TRAINERS = [
-  { id:'A', name:'김도윤 트레이너', desc:'웨이트 기초·자세 교정' },
-  { id:'B', name:'이서연 트레이너', desc:'체력 향상·다이어트' },
-  { id:'C', name:'박준혁 트레이너', desc:'근력·바디프로필 준비' },
+  { id:'A', name:'관장님', desc:'1:1 PT 직접 지도' },
 ];
 const TIMES = ['07:00','08:00','10:00','11:00','14:00','15:00','16:00','18:00','19:00','20:00','21:00'];
 const DAYS_AHEAD = 14;
@@ -171,7 +170,7 @@ const Store = {
 };
 
 // ===== 회원 화면 =====
-const pick = { trainer:null, date:null, time:null };
+const pick = { trainer: TRAINERS.length === 1 ? TRAINERS[0].id : null, date:null, time:null };
 const $ = id => document.getElementById(id);
 const WEEK = ['일','월','화','수','목','금','토'];
 const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -254,6 +253,7 @@ async function renderBookings() {
   }));
 }
 
+if (TRAINERS.length === 1) $('trainerStep').classList.add('hidden');
 if (sb) { $('emailRow').classList.remove('hidden'); $('demoNote').classList.add('hidden'); }
 render();
 </script>
