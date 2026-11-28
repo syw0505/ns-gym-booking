@@ -115,8 +115,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ===== Supabase 연결 (비어 있으면 시안 모드: 이 브라우저에만 저장) =====
-const SUPABASE_URL = '';
-const SUPABASE_ANON_KEY = '';
+const SUPABASE_URL = 'https://wiettfuztfntrmwiqsxa.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_i72QfJDKjlHdV6qD9ewP8w_qLdIVmLN'; // 공개용 키(publishable). secret 키는 절대 넣지 않기
 const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 // ===== 설정 (트레이너·시간은 자료에 없어 예시값. 관장님 확인 후 바꾸기) =====
