@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NS 짐 PT 예약</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#141414; --sub:#666; --line:#e6e6e6; --yellow:#ffd400; --bg:#fafafa; --ok:#1f8a4c; --no:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Noto Sans KR',sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--ink); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header b { font-weight:900; letter-spacing:1px; }
+  header nav button { background:none; border:1px solid #555; color:#fff; padding:6px 12px; border-radius:20px; cursor:pointer; font:inherit; font-size:13px; margin-left:6px; }
+  header nav button.on { background:var(--yellow); color:var(--ink); border-color:var(--yellow); }
+  main { max-width:720px; margin:0 auto; padding:20px; }
+  h1 { font-size:26px; margin:8px 0 4px; }
+  h2 { font-size:18px; margin:28px 0 10px; display:inline-block; box-shadow:inset 0 -9px 0 var(--yellow); }
+  .lead { color:var(--sub); margin:0 0 8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:1px solid var(--line); background:#fff; padding:10px 14px; border-radius:10px; cursor:pointer; font:inherit; }
+  .chip.on { border-color:var(--ink); background:var(--ink); color:#fff; }
+  .chip:disabled { color:#bbb; background:#f2f2f2; cursor:not-allowed; text-decoration:line-through; }
+  .trainer { min-width:150px; text-align:left; }
+  .trainer small { display:block; color:inherit; opacity:.7; }
+  input, textarea, select { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; font:inherit; margin-top:6px; background:#fff; }
+  label { display:block; margin-top:12px; font-weight:500; font-size:14px; }
+  .btn { display:block; width:100%; margin-top:20px; padding:15px; border:0; border-radius:12px; background:var(--yellow); font:inherit; font-weight:700; font-size:16px; cursor:pointer; }
+  .btn:disabled { background:#eee; color:#aaa; cursor:not-allowed; }
+  table.price { width:100%; border-collapse:collapse; background:#fff; }
+  table.price td { padding:9px 12px; border-bottom:1px solid var(--line); }
+  table.price td:last-child { text-align:right; font-weight:700; }
+  .note { font-size:12px; color:var(--sub); margin-top:6px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .row { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:3px 9px; border-radius:20px; font-weight:700; }
+  .tag.대기 { background:#fff3c4; } .tag.승인 { background:#d9f2e3; color:var(--ok); } .tag.거절 { background:#fbe0dc; color:var(--no); }
+  .mini { padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; font-size:13px; }
+  .mini.ok { border-color:var(--ok); color:var(--ok); } .mini.no { border-color:var(--no); color:var(--no); }
+  .done { text-align:center; padding:40px 10px; }
+  .hidden { display:none; }
+  footer { text-align:center; color:var(--sub); font-size:12px; padding:30px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <b>NS GYM</b>
+  <nav><button id="tabMember" class="on">PT 예약</button><button id="tabAdmin">관리자</button></nav>
+</header>
+
+<main>
+<!-- 회원 예약 화면 -->
+<section id="member">
+  <h1>PT 예약하기</h1>
+  <p class="lead">부산 남산동 24시간 헬스장 · 트레이너와 시간을 골라 신청하면 확인 후 연락드려요.</p>
+
+  <h2>1. 트레이너 선택</h2>
+  <div class="chips" id="trainers"></div>
+
+  <h2>2. 날짜 선택</h2>
+  <div class="chips" id="dates"></div>
+
+  <h2>3. 시간 선택</h2>
+  <div class="chips" id="times"><span class="note">트레이너와 날짜를 먼저 골라 주세요.</span></div>
+
+  <h2>4. 신청자 정보</h2>
+  <label>이름<input id="name" maxlength="20" placeholder="홍길동"></label>
+  <label>연락처<input id="phone" maxlength="13" placeholder="010-0000-0000" inputmode="tel"></label>
+  <label>상담 유형
+    <select id="kind"><option>체험·상담 (처음이에요)</option><option>PT 1회</option><option>PT 10회</option><option>PT 20회</option><option>PT 30회</option></select>
+  </label>
+  <label>남길 말 (선택)<textarea id="memo" rows="2" maxlength="200" placeholder="운동 목표나 궁금한 점"></textarea></label>
+  <label style="font-weight:400"><input type="checkbox" id="agree" style="width:auto;margin-right:6px">예약 확인 연락을 위해 이름·연락처를 수집하는 것에 동의해요.</label>
+  <button class="btn" id="submit" disabled>예약 신청하기</button>
+
+  <h2>PT 가격</h2>
+  <table class="price">
+    <tr><td>PT 1회</td><td>60,000원</td></tr>
+    <tr><td>PT 10회 (회당 6만)</td><td>600,000원</td></tr>
+    <tr><td>PT 20회 (회당 5만)</td><td>1,000,000원</td></tr>
+    <tr><td>PT 30회 (회당 4만)</td><td>1,200,000원</td></tr>
+  </table>
+  <p class="note">부가세 별도 · 매장 가격표 기준</p>
+</section>
+
+<section id="doneView" class="hidden">
+  <div class="done">
+    <h1>신청 완료!</h1>
+    <p id="doneText" class="lead"></p>
+    <p class="lead">관리자가 확인하면 연락드려요.</p>
+    <button class="btn" onclick="location.reload()">처음으로</button>
+  </div>
+</section>
+
+<!-- 관리자 화면 -->
+<section id="admin" class="hidden">
+  <div id="login">
+    <h1>관리자 로그인</h1>
+    <p class="lead">관장님·트레이너만 들어올 수 있어요.</p>
+    <label id="emailRow" class="hidden">이메일<input id="email" type="email"></label>
+    <label>비밀번호<input id="pw" type="password"></label>
+    <button class="btn" id="loginBtn">들어가기</button>
+    <p class="note" id="demoNote">시안 모드 비밀번호: 1234 (Supabase 연결 후에는 관리자 계정으로 로그인해요)</p>
+  </div>
+  <div id="list" class="hidden">
+    <div class="row"><h1>예약 목록</h1>
+      <select id="filter" style="width:auto"><option value="">전체</option><option>대기</option><option>승인</option><option>거절</option></select>
+    </div>
+    <div id="bookings"></div>
+  </div>
+</section>
+</main>
+<footer>NS 짐 · 부산 남산동 · 연중무휴 24시간 운영<br>근황토크 팀 과제 시안</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ===== Supabase 연결 (비어 있으면 시안 모드: 이 브라우저에만 저장) =====
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+// ===== 설정 (트레이너·시간은 자료에 없어 예시값. 관장님 확인 후 바꾸기) =====
+const TRAINERS = [
+  { id:'A', name:'트레이너 A', desc:'웨이트·자세 교정' },
+  { id:'B', name:'트레이너 B', desc:'다이어트·체력' },
+];
+const TIMES = ['10:00','11:00','14:00','15:00','16:00','19:00','20:00','21:00'];
+const DAYS_AHEAD = 14;
+const ADMIN_PW = '1234';
+
+// ===== 저장소 =====
+const Local = {
+  key:'nsgym_bookings',
+  all() { return JSON.parse(localStorage.getItem(this.key) || '[]'); },
+  save(a) { localStorage.setItem(this.key, JSON.stringify(a)); },
+};
+const Store = {
+  async taken(trainer, date) {
+    if (sb) { const { data, error } = await sb.rpc('taken_slots', { p_trainer: trainer, p_date: date }); if (error) throw error; return data; }
+    return Local.all().filter(b => b.trainer === trainer && b.date === date && b.status !== '거절').map(b => b.time);
+  },
+  async add(b) {
+    if (sb) { const { error } = await sb.from('bookings').insert(b); if (error) throw error; return; }
+    Local.save([...Local.all(), { id: Date.now().toString(36), status: '대기', ...b }]);
+  },
+  async list() {
+    if (sb) { const { data, error } = await sb.from('bookings').select('*'); if (error) throw error; return data; }
+    return Local.all();
+  },
+  async setStatus(id, status) {
+    if (sb) { const { error } = await sb.from('bookings').update({ status }).eq('id', id); if (error) throw error; return; }
+    const a = Local.all(); const b = a.find(x => x.id === id); if (b) b.status = status; Local.save(a);
+  },
+  async login(email, pw) {
+    if (sb) { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); return !error; }
+    return pw === ADMIN_PW;
+  },
+};
+
+// ===== 회원 화면 =====
+const pick = { trainer:null, date:null, time:null };
+const $ = id => document.getElementById(id);
+const WEEK = ['일','월','화','수','목','금','토'];
+const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+function chip(label, on, onClick, cls='') {
+  const b = document.createElement('button'); b.className = 'chip ' + cls + (on ? ' on' : '');
+  b.innerHTML = label; b.onclick = onClick; return b;
+}
+
+function renderTrainers() {
+  $('trainers').replaceChildren(...TRAINERS.map(t =>
+    chip(`${t.name}<small>${t.desc}</small>`, pick.trainer === t.id, () => { pick.trainer = t.id; pick.time = null; render(); }, 'trainer')));
+}
+function renderDates() {
+  const out = [];
+  for (let i = 0; i < DAYS_AHEAD; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i); const v = fmt(d);
+    out.push(chip(`${d.getMonth()+1}/${d.getDate()} (${WEEK[d.getDay()]})`, pick.date === v, () => { pick.date = v; pick.time = null; render(); }));
+  }
+  $('dates').replaceChildren(...out);
+}
+async function renderTimes() {
+  if (!pick.trainer || !pick.date) return;
+  const taken = await Store.taken(pick.trainer, pick.date);
+  const now = new Date();
+  $('times').replaceChildren(...TIMES.map(t => {
+    const past = pick.date === fmt(now) && t <= `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const c = chip(t, pick.time === t, () => { pick.time = t; render(); });
+    c.disabled = taken.includes(t) || past; return c;
+  }));
+}
+function checkForm() {
+  $('submit').disabled = !(pick.trainer && pick.date && pick.time && $('name').value.trim() && /^01[0-9]-?\d{3,4}-?\d{4}$/.test($('phone').value.trim()) && $('agree').checked);
+}
+function render() { renderTrainers(); renderDates(); renderTimes(); checkForm(); }
+['name','phone','agree'].forEach(id => $(id).addEventListener('input', checkForm));
+
+$('submit').onclick = async () => {
+  const t = TRAINERS.find(x => x.id === pick.trainer);
+  $('submit').disabled = true;
+  try {
+    await Store.add({ trainer: pick.trainer, date: pick.date, time: pick.time,
+      name: $('name').value.trim(), phone: $('phone').value.trim(), kind: $('kind').value, memo: $('memo').value.trim() });
+  } catch (e) {
+    alert(e.code === '23505' ? '방금 다른 분이 이 시간을 예약했어요. 다른 시간을 골라 주세요.' : '예약 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
+    pick.time = null; render(); return;
+  }
+  $('member').classList.add('hidden'); $('doneView').classList.remove('hidden');
+  $('doneText').textContent = `${pick.date} ${pick.time} · ${t.name}`;
+};
+
+// ===== 관리자 화면 =====
+function show(tab) {
+  $('tabMember').classList.toggle('on', tab === 'member'); $('tabAdmin').classList.toggle('on', tab === 'admin');
+  $('member').classList.toggle('hidden', tab !== 'member'); $('admin').classList.toggle('hidden', tab !== 'admin');
+  $('doneView').classList.add('hidden');
+}
+$('tabMember').onclick = () => show('member');
+$('tabAdmin').onclick = () => show('admin');
+$('loginBtn').onclick = async () => {
+  if (await Store.login($('email').value.trim(), $('pw').value)) { $('login').classList.add('hidden'); $('list').classList.remove('hidden'); renderBookings(); }
+  else alert('비밀번호가 달라요');
+};
+$('filter').onchange = renderBookings;
+
+async function renderBookings() {
+  const f = $('filter').value;
+  const all = (await Store.list()).filter(b => !f || b.status === f).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!all.length) { $('bookings').innerHTML = '<p class="lead">예약이 없어요.</p>'; return; }
+  $('bookings').replaceChildren(...all.map(b => {
+    const t = TRAINERS.find(x => x.id === b.trainer);
+    const el = document.createElement('div'); el.className = 'card';
+    el.innerHTML = `<div class="row"><b>${b.date} ${b.time} · ${t ? t.name : b.trainer}</b><span class="tag ${b.status}">${b.status}</span></div>
+      <div class="note"></div><div class="row" style="margin-top:10px;justify-content:flex-end"></div>`;
+    el.querySelector('.note').textContent = `${b.name} · ${b.phone} · ${b.kind}${b.memo ? ' · ' + b.memo : ''}`;
+    const btns = el.querySelectorAll('.row')[1];
+    if (b.status !== '승인') { const ok = document.createElement('button'); ok.className = 'mini ok'; ok.textContent = '승인'; ok.onclick = async () => { await Store.setStatus(b.id, '승인'); renderBookings(); }; btns.append(ok); }
+    if (b.status !== '거절') { const no = document.createElement('button'); no.className = 'mini no'; no.textContent = '거절'; no.onclick = async () => { await Store.setStatus(b.id, '거절'); renderBookings(); }; btns.append(no); }
+    return el;
+  }));
+}
+
+if (sb) { $('emailRow').classList.remove('hidden'); $('demoNote').classList.add('hidden'); }
+render();
+</script>
+</body>
+</html>
