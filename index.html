@@ -53,6 +53,7 @@
 <section id="member">
   <h1>PT 예약하기</h1>
   <p class="lead">부산 남산동 24시간 헬스장 · 트레이너와 시간을 골라 신청하면 확인 후 연락드려요.</p>
+  <p class="note">※ 트레이너 이름·시간은 과제 시연용 예시예요. 실제 정보는 매장에 문의해 주세요.</p>
 
   <h2>1. 트레이너 선택</h2>
   <div class="chips" id="trainers"></div>
@@ -120,11 +121,13 @@ const SUPABASE_ANON_KEY = 'sb_publishable_i72QfJDKjlHdV6qD9ewP8w_qLdIVmLN'; // �
 const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
 // ===== 설정 (트레이너·시간은 자료에 없어 예시값. 관장님 확인 후 바꾸기) =====
+// ※ 아래 트레이너·시간은 관장님 확인 전 임의로 넣은 예시값 (과제 시연용)
 const TRAINERS = [
-  { id:'A', name:'트레이너 A', desc:'웨이트·자세 교정' },
-  { id:'B', name:'트레이너 B', desc:'다이어트·체력' },
+  { id:'A', name:'김도윤 트레이너', desc:'웨이트 기초·자세 교정' },
+  { id:'B', name:'이서연 트레이너', desc:'체력 향상·다이어트' },
+  { id:'C', name:'박준혁 트레이너', desc:'근력·바디프로필 준비' },
 ];
-const TIMES = ['10:00','11:00','14:00','15:00','16:00','19:00','20:00','21:00'];
+const TIMES = ['07:00','08:00','10:00','11:00','14:00','15:00','16:00','18:00','19:00','20:00','21:00'];
 const DAYS_AHEAD = 14;
 const ADMIN_PW = '1234';
 
