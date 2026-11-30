@@ -38,6 +38,8 @@
   .mini { padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; font-size:13px; }
   .mini.ok { border-color:var(--ok); color:var(--ok); } .mini.no { border-color:var(--no); color:var(--no); }
   .done { text-align:center; padding:40px 10px; }
+  .chip.blk { background:#fbe0dc; border-color:var(--no); color:var(--no); }
+  .chip small { display:block; font-size:11px; opacity:.75; }
   .hidden { display:none; }
   footer { text-align:center; color:var(--sub); font-size:12px; padding:30px 10px; }
 </style>
@@ -113,11 +115,37 @@
     <button class="btn" id="loginBtn">들어가기</button>
     <p class="note" id="demoNote">시안 모드 비밀번호: 1234 (Supabase 연결 후에는 관리자 계정으로 로그인해요)</p>
   </div>
-  <div id="list" class="hidden">
+  <div id="adminArea" class="hidden">
+  <div class="chips"><button class="chip on" id="subList">예약 목록</button><button class="chip" id="subTime">시간 관리</button></div>
+  <div id="list">
     <div class="row"><h1>예약 목록</h1>
       <select id="filter" style="width:auto"><option value="">전체</option><option>대기</option><option>승인</option><option>거절</option></select>
     </div>
     <div id="bookings"></div>
+  </div>
+  <div id="timeMgr" class="hidden">
+    <h1>시간 관리</h1>
+    <p class="note" id="tmError" style="color:var(--no)"></p>
+    <label id="tmTrainerRow">트레이너<select id="tmTrainer"></select></label>
+
+    <h2>요일별 PT 가능 시간</h2>
+    <p class="note">요일을 고르고 가능한 시간을 눌러 켜고 꺼요. 다 끄면 그 요일은 쉬는 날이에요. 바꾼 뒤 꼭 저장해 주세요.</p>
+    <div class="chips" id="tmDays"></div>
+    <div class="chips" id="tmHours" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button class="mini" id="tmAll">모든 요일에 똑같이 저장</button><button class="mini ok" id="tmSave">이 요일만 저장</button>
+    </div>
+    <p class="note" id="tmMsg"></p>
+
+    <h2>특정 날짜·시간 막기</h2>
+    <p class="note">휴가나 개인 일정처럼 그날만 안 되는 시간을 막아요. 시간을 누르면 막히고, 다시 누르면 풀려요. 이미 들어온 예약은 그대로 남아요.</p>
+    <label>날짜<input type="date" id="bkDate"></label>
+    <div class="chips" id="bkTimes" style="margin-top:12px"></div>
+    <button class="mini no" id="bkDay" style="display:block;margin-top:12px">하루 전체 막기</button>
+
+    <h2>막아 둔 시간</h2>
+    <div id="bkList"></div>
+  </div>
   </div>
 </section>
 </main>
@@ -136,7 +164,10 @@ const sb = (SUPABASE_URL && SUPABASE_ANON_KEY) ? supabase.createClient(SUPABASE_
 const TRAINERS = [
   { id:'A', name:'관장님', desc:'1:1 PT 직접 지도' },
 ];
+// TIMES: 기본 가능 시간. 관리자 화면 '시간 관리'에서 요일별로 저장하면 그 값이 우선해요
 const TIMES = ['07:00','08:00','10:00','11:00','14:00','15:00','16:00','18:00','19:00','20:00','21:00'];
+// 관리자 화면에서 켜고 끌 수 있는 시간 후보 (06:00 ~ 23:00, 1시간 단위)
+const TIME_OPTIONS = Array.from({ length: 18 }, (_, i) => String(i + 6).padStart(2, '0') + ':00');
 const DAYS_AHEAD = 14;
 const ADMIN_PW = '1234';
 
@@ -163,11 +194,63 @@ const Store = {
     if (sb) { const { error } = await sb.from('bookings').update({ status }).eq('id', id); if (error) throw error; return; }
     const a = Local.all(); const b = a.find(x => x.id === id); if (b) b.status = status; Local.save(a);
   },
+  // --- PT 가능 시간 (요일별) : { 트레이너: { 요일(0=일): ['07:00', ...] } } ---
+  async hours() {
+    if (sb) {
+      const { data, error } = await sb.from('trainer_hours').select('trainer,weekday,times'); if (error) throw error;
+      const o = {}; data.forEach(r => { (o[r.trainer] ||= {})[r.weekday] = r.times; }); return o;
+    }
+    return JSON.parse(localStorage.getItem('nsgym_hours') || '{}');
+  },
+  async saveHours(trainer, weekdays, times) {
+    if (sb) {
+      const now = new Date().toISOString();
+      const { error } = await sb.from('trainer_hours').upsert(weekdays.map(w => ({ trainer, weekday: w, times, updated_at: now }))); if (error) throw error; return;
+    }
+    const o = JSON.parse(localStorage.getItem('nsgym_hours') || '{}'); o[trainer] ||= {};
+    weekdays.forEach(w => { o[trainer][w] = times; }); localStorage.setItem('nsgym_hours', JSON.stringify(o));
+  },
+  // --- 막은 시간 (time 이 null 이면 하루 전체) ---
+  localBlocks() { return JSON.parse(localStorage.getItem('nsgym_blocks') || '[]'); },
+  async blocked(trainer, date) { // 회원 화면용: 막힌 시간만. 하루 전체는 'ALL'
+    if (sb) { const { data, error } = await sb.rpc('blocked_times', { p_trainer: trainer, p_date: date }); if (error) throw error; return data; }
+    return this.localBlocks().filter(b => b.active && b.trainer === trainer && b.date === date).map(b => b.time || 'ALL');
+  },
+  async blocks() { // 관리자용: 오늘 이후 막아 둔 목록
+    const today = fmt(new Date());
+    if (sb) { const { data, error } = await sb.from('blocked_slots').select('id,trainer,date,time').eq('active', true).gte('date', today); if (error) throw error; return data; }
+    return this.localBlocks().filter(b => b.active && b.date >= today);
+  },
+  async block(trainer, date, time) {
+    if (sb) { const { error } = await sb.from('blocked_slots').insert({ trainer, date, time }); if (error && error.code !== '23505') throw error; return; }
+    const a = this.localBlocks();
+    if (!a.some(b => b.active && b.trainer === trainer && b.date === date && b.time === time))
+      a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), trainer, date, time, active: true });
+    localStorage.setItem('nsgym_blocks', JSON.stringify(a));
+  },
+  async unblock(id) { // 지우지 않고 '풀림'으로만 표시
+    if (sb) { const { error } = await sb.from('blocked_slots').update({ active: false }).eq('id', id); if (error) throw error; return; }
+    const a = this.localBlocks(); const b = a.find(x => x.id === id); if (b) b.active = false; localStorage.setItem('nsgym_blocks', JSON.stringify(a));
+  },
   async login(email, pw) {
     if (sb) { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); return !error; }
     return pw === ADMIN_PW;
   },
 };
+
+// ===== 요일별 가능 시간 불러오기 =====
+let HOURS = {};
+const isTime = t => /^\d{2}:\d{2}$/.test(t);
+async function loadHours() {
+  try { HOURS = await Store.hours(); }
+  catch (e) { console.warn('trainer_hours 를 못 읽어 기본 TIMES 를 써요', e); HOURS = {}; return false; }
+  return true;
+}
+const weekdayOf = date => new Date(date + 'T00:00:00').getDay();
+function timesFor(trainer, date) {
+  const saved = HOURS[trainer]?.[weekdayOf(date)];
+  return (Array.isArray(saved) ? saved : TIMES).filter(isTime).sort();
+}
 
 // ===== 회원 화면 =====
 const pick = { trainer: TRAINERS.length === 1 ? TRAINERS[0].id : null, date:null, time:null };
@@ -188,18 +271,29 @@ function renderDates() {
   const out = [];
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = new Date(); d.setDate(d.getDate() + i); const v = fmt(d);
-    out.push(chip(`${d.getMonth()+1}/${d.getDate()} (${WEEK[d.getDay()]})`, pick.date === v, () => { pick.date = v; pick.time = null; render(); }));
+    const c = chip(`${d.getMonth()+1}/${d.getDate()} (${WEEK[d.getDay()]})`, pick.date === v, () => { pick.date = v; pick.time = null; render(); });
+    c.disabled = !!pick.trainer && !timesFor(pick.trainer, v).length; // 쉬는 요일
+    out.push(c);
   }
   $('dates').replaceChildren(...out);
 }
 async function renderTimes() {
   if (!pick.trainer || !pick.date) return;
-  const taken = await Store.taken(pick.trainer, pick.date);
+  const avail = timesFor(pick.trainer, pick.date);
+  const [taken, blocked] = await Promise.all([
+    Store.taken(pick.trainer, pick.date),
+    Store.blocked(pick.trainer, pick.date).catch(e => { console.warn('막은 시간을 못 읽었어요', e); return []; }),
+  ]);
+  if (!avail.length || blocked.includes('ALL')) {
+    const n = document.createElement('span'); n.className = 'note'; n.textContent = '이 날은 PT를 쉬어요. 다른 날짜를 골라 주세요.';
+    if (pick.time) { pick.time = null; checkForm(); }
+    $('times').replaceChildren(n); return;
+  }
   const now = new Date();
-  $('times').replaceChildren(...TIMES.map(t => {
+  $('times').replaceChildren(...avail.map(t => {
     const past = pick.date === fmt(now) && t <= `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     const c = chip(t, pick.time === t, () => { pick.time = t; render(); });
-    c.disabled = taken.includes(t) || past; return c;
+    c.disabled = taken.includes(t) || blocked.includes(t) || past; return c;
   }));
 }
 function checkForm() {
@@ -215,7 +309,9 @@ $('submit').onclick = async () => {
     await Store.add({ trainer: pick.trainer, date: pick.date, time: pick.time,
       name: $('name').value.trim(), phone: $('phone').value.trim(), kind: $('kind').value, memo: $('memo').value.trim() });
   } catch (e) {
-    alert(e.code === '23505' ? '방금 다른 분이 이 시간을 예약했어요. 다른 시간을 골라 주세요.' : '예약 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
+    alert(e.code === '23505' ? '방금 다른 분이 이 시간을 예약했어요. 다른 시간을 골라 주세요.'
+      : String(e.message || '').includes('closed_slot') ? '이 시간은 지금 예약을 받지 않아요. 다른 시간을 골라 주세요.'
+      : '예약 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
     pick.time = null; render(); return;
   }
   $('member').classList.add('hidden'); $('doneView').classList.remove('hidden');
@@ -231,7 +327,7 @@ function show(tab) {
 $('tabMember').onclick = () => show('member');
 $('tabAdmin').onclick = () => show('admin');
 $('loginBtn').onclick = async () => {
-  if (await Store.login($('email').value.trim(), $('pw').value)) { $('login').classList.add('hidden'); $('list').classList.remove('hidden'); renderBookings(); }
+  if (await Store.login($('email').value.trim(), $('pw').value)) { $('login').classList.add('hidden'); $('adminArea').classList.remove('hidden'); renderBookings(); }
   else alert('비밀번호가 달라요');
 };
 $('filter').onchange = renderBookings;
@@ -253,9 +349,100 @@ async function renderBookings() {
   }));
 }
 
-if (TRAINERS.length === 1) $('trainerStep').classList.add('hidden');
+// ===== 관리자: 시간 관리 =====
+function subTab(which) {
+  $('subList').classList.toggle('on', which === 'list'); $('subTime').classList.toggle('on', which === 'time');
+  $('list').classList.toggle('hidden', which !== 'list'); $('timeMgr').classList.toggle('hidden', which !== 'time');
+  if (which === 'list') renderBookings(); else openTimeMgr();
+}
+$('subList').onclick = () => subTab('list');
+$('subTime').onclick = () => subTab('time');
+
+const tm = { trainer: TRAINERS[0].id, weekday: 1, sel: new Set() };
+let BLOCKS = [], BOOKED = [];
+const SETUP_MSG = 'Supabase에 시간 관리 표가 아직 없어요. supabase/time_settings.sql 을 SQL Editor에서 한 번 실행해 주세요.';
+const dateLabel = v => { const d = new Date(v + 'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()} (${WEEK[d.getDay()]})`; };
+const trainerName = id => (TRAINERS.find(x => x.id === id) || { name: id }).name;
+
+async function openTimeMgr() {
+  $('tmTrainer').replaceChildren(...TRAINERS.map(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; o.selected = t.id === tm.trainer; return o; }));
+  if (!$('bkDate').value) { $('bkDate').value = fmt(new Date()); }
+  $('bkDate').min = fmt(new Date());
+  const ok = await loadHours();
+  $('tmError').textContent = ok ? '' : SETUP_MSG;
+  loadWeekday(); await refreshBlocks();
+}
+function loadWeekday() {
+  const saved = HOURS[tm.trainer]?.[tm.weekday];
+  tm.sel = new Set(Array.isArray(saved) ? saved : TIMES);
+  $('tmMsg').textContent = Array.isArray(saved) ? '' : '아직 저장 전이라 기본 시간을 보여 드려요.';
+  renderWeekday();
+}
+function renderWeekday() {
+  $('tmDays').replaceChildren(...[1,2,3,4,5,6,0].map(w => {
+    const saved = HOURS[tm.trainer]?.[w];
+    const off = Array.isArray(saved) && !saved.length;
+    return chip(`${WEEK[w]}${off ? '<small>쉬는 날</small>' : ''}`, tm.weekday === w, () => { tm.weekday = w; loadWeekday(); });
+  }));
+  $('tmHours').replaceChildren(...TIME_OPTIONS.map(t =>
+    chip(t, tm.sel.has(t), () => { tm.sel.has(t) ? tm.sel.delete(t) : tm.sel.add(t); $('tmMsg').textContent = '바꾼 내용은 저장 버튼을 눌러야 반영돼요.'; renderWeekday(); })));
+}
+async function saveHours(weekdays) {
+  const times = [...tm.sel].sort();
+  try { await Store.saveHours(tm.trainer, weekdays, times); }
+  catch (e) { console.error(e); $('tmMsg').textContent = '저장하지 못했어요. ' + SETUP_MSG; return; }
+  await loadHours();
+  $('tmMsg').textContent = `${weekdays.length === 7 ? '모든 요일' : WEEK[weekdays[0]] + '요일'} 저장했어요. 회원 화면에 바로 반영돼요. (${times.length ? '가능 시간 ' + times.length + '개' : '쉬는 날'})`;
+  renderWeekday(); render(); renderBlockTimes();
+}
+$('tmSave').onclick = () => saveHours([tm.weekday]);
+$('tmAll').onclick = () => saveHours([0,1,2,3,4,5,6]);
+$('tmTrainer').onchange = () => { tm.trainer = $('tmTrainer').value; loadWeekday(); renderBlockTimes(); renderBlockList(); };
+$('bkDate').onchange = renderBlockTimes;
+
+async function refreshBlocks() {
+  try { [BLOCKS, BOOKED] = await Promise.all([Store.blocks(), Store.list()]); }
+  catch (e) { console.error(e); $('tmError').textContent = SETUP_MSG; BLOCKS = []; }
+  renderBlockTimes(); renderBlockList();
+}
+async function act(fn) {
+  try { await fn(); } catch (e) { console.error(e); alert('저장하지 못했어요. ' + SETUP_MSG); }
+  await refreshBlocks(); render();
+}
+function renderBlockTimes() {
+  const date = $('bkDate').value; if (!date) return;
+  const mine = BLOCKS.filter(b => b.trainer === tm.trainer && b.date === date);
+  const whole = mine.find(b => !b.time);
+  $('bkDay').textContent = whole ? '하루 전체 막기 풀기' : '하루 전체 막기';
+  $('bkDay').className = whole ? 'mini ok' : 'mini no';
+  $('bkDay').onclick = () => act(() => whole ? Store.unblock(whole.id) : Store.block(tm.trainer, date, null));
+  const avail = timesFor(tm.trainer, date);
+  const note = t => { const n = document.createElement('span'); n.className = 'note'; n.textContent = t; return n; };
+  if (whole) return $('bkTimes').replaceChildren(note(`${dateLabel(date)}은 하루 전체 막혀 있어요.`));
+  if (!avail.length) return $('bkTimes').replaceChildren(note(`${WEEK[weekdayOf(date)]}요일은 쉬는 날로 저장돼 있어요.`));
+  $('bkTimes').replaceChildren(...avail.map(t => {
+    const blk = mine.find(b => b.time === t);
+    const booked = BOOKED.some(b => b.trainer === tm.trainer && b.date === date && b.time === t && b.status !== '거절');
+    const c = chip(`${t}<small>${blk ? '막힘' : booked ? '예약 있음' : '열림'}</small>`, false,
+      () => act(() => blk ? Store.unblock(blk.id) : Store.block(tm.trainer, date, t)), blk ? 'blk' : '');
+    return c;
+  }));
+}
+function renderBlockList() {
+  const list = BLOCKS.filter(b => b.trainer === tm.trainer).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  if (!list.length) { $('bkList').innerHTML = '<p class="note">막아 둔 시간이 없어요.</p>'; return; }
+  $('bkList').replaceChildren(...list.map(b => {
+    const el = document.createElement('div'); el.className = 'card row';
+    const txt = document.createElement('b'); txt.textContent = `${dateLabel(b.date)} ${b.time || '하루 전체'}${TRAINERS.length > 1 ? ' · ' + trainerName(b.trainer) : ''}`;
+    const btn = document.createElement('button'); btn.className = 'mini'; btn.textContent = '풀기'; btn.onclick = () => act(() => Store.unblock(b.id));
+    el.append(txt, btn); return el;
+  }));
+}
+
+if (TRAINERS.length === 1) { $('trainerStep').classList.add('hidden'); $('tmTrainerRow').classList.add('hidden'); }
 if (sb) { $('emailRow').classList.remove('hidden'); $('demoNote').classList.add('hidden'); }
 render();
+loadHours().then(render);
 </script>
 </body>
 </html>

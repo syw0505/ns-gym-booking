@@ -1,4 +1,5 @@
 -- NS 짐 PT 예약 DB (Supabase > SQL Editor 에 붙여넣고 Run)
+-- 관리자 "시간 관리"(가능 시간 바꾸기·시간 막기)를 쓰려면 이 파일 다음에 time_settings.sql 도 실행
 create table if not exists bookings (
   id uuid primary key default gen_random_uuid(),
   trainer text not null,
